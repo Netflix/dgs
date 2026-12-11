@@ -18,6 +18,9 @@
 | dgs.graphql.preparsed-document-provider.enabled                 | Boolean  | `false`                             | Enables a Caffiene-cache backed implementation of a PreparsedDocumentProvider.                                                                                                                                     |
 | dgs.graphql.preparsed-document-provider.maximum-cache-size      | Long     | `2000`                              | Sets the maximum size of the PreparsedDocumentProvider Caffiene-cache.                                                                                                                                             |
 | dgs.graphql.preparsed-document-provider.cache-validity-duration | String   | `PT1H`                              | How long a cached entry in the PreparsedDocumentProvider Caffiene-cache is valid for. Specified as an ISO-8601 duration string.                                                                                    |
+| dgs.graphql.query-complexity.enabled                            | Boolean  | `true`                              | Applies the configured query complexity limits to every request. Disable to leave whatever graphql-java resolves on its own, including `QueryComplexityLimits.setDefaultLimits`, in force.                         |
+| dgs.graphql.query-complexity.max-depth                          | Integer  | `100`                               | Maximum nesting of selections allowed during validation. Exceeding it rejects the operation with `MaxQueryDepthExceeded`. Matches graphql-java's own default.                                                      |
+| dgs.graphql.query-complexity.max-fields-count                   | Integer  | `100000`                            | Maximum number of fields allowed during validation, counted after fragment expansion. Exceeding it rejects the operation with `MaxQueryFieldsExceeded`. Matches graphql-java's own default.                        |
 
 
 #### Example: Configure the location of the GraphQL Schema Files
@@ -44,6 +47,38 @@ dgs:
       - classpath*:graphql-schemas/**/*.graphql*
       - classpath*:graphql-experimental-schemas/**/*.graphql*
 ```
+
+#### Example: Tune the query complexity limits
+
+graphql-java 26 rejects an operation during validation if it nests selections more than 100 deep or contains
+more than 100,000 fields. Both limits are applied by default, and neither existed in graphql-java 25. A query
+that exceeds one is rejected before it executes, with a `MaxQueryDepthExceeded` or `MaxQueryFieldsExceeded`
+validation error.
+
+The field count is measured *after fragment expansion*, counting a fragment's fields once per spread site, so
+mutually nested fragments multiply. A document well under a kilobyte can expand past 100,000 fields, which makes
+the limit reachable for code-generated operations that reuse fragments even though the source document looks
+small.
+
+Both limits are configurable, and default to graphql-java's own values so that configuring nothing changes
+nothing:
+
+```yaml
+dgs:
+  graphql:
+    query-complexity:
+      max-depth: 100
+      max-fields-count: 300000
+```
+
+Two things are worth knowing when picking a value. Counting stops as soon as a limit trips, so the number in the
+error message is a lower bound rather than the operation's true size — raise the limit well past where you think
+it needs to be if you want to measure the real figure. And the configuration applies to operations executed
+through the DGS; code that validates a document directly, such as a build-time check over generated operations,
+reads graphql-java's defaults regardless of these properties.
+
+Setting `dgs.graphql.query-complexity.enabled` to `false` leaves the limits entirely to graphql-java, including
+anything set through `QueryComplexityLimits.setDefaultLimits`.
 
 ### DGS Extended Scalars: graphql-dgs-extended-scalars
 
