@@ -26,6 +26,21 @@ public class MyContext {
 }
 ```
 
+For Spring WebFlux, implement `DgsReactiveCustomContextBuilderWithRequest` instead.
+Its `build` method returns a Reactor `Mono` and can access the request extensions, headers, and `ServerRequest`:
+
+```java
+@Component
+public class MyContextBuilder implements DgsReactiveCustomContextBuilderWithRequest<MyContext> {
+    @Override
+    public Mono<MyContext> build(Map<String, ?> extensions, HttpHeaders headers, ServerRequest serverRequest) {
+        return Mono.just(new MyContext());
+    }
+}
+```
+
+See the [WebFlux example](https://github.com/Netflix/dgs-framework/blob/master/graphql-dgs-spring-graphql-example-java-webflux/src/main/java/com/netflix/graphql/dgs/example/reactive/context/MyContextBuilder.java) for the imports and a complete implementation.
+
 A data fetcher can now retrieve the context by calling the `getCustomContext()` method:
 
 ```java
